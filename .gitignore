@@ -1,0 +1,59 @@
+# ==============================================================================
+# VERALEARN - GITIGNORE
+# ==============================================================================
+
+# 1. Environment & Sensitive Credentials
+.env
+.env.local
+.env.*.local
+*.env
+!.env.example
+
+# 2. Node & Frontend (Next.js)
+frontend/node_modules/
+node_modules/
+frontend/.next/
+.next/
+frontend/out/
+out/
+frontend/build/
+build/
+dist/
+.npm
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# 3. Python & Backend
+backend/venv/
+venv/
+.venv/
+env/
+__pycache__/
+*/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 4. OS & Editor Artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# 5. Local Scratch & Logs
+*.log
+scratch/
+temp/
+tmp/
+
+# 6. Reference Material & UI Screenshots (Keep repo lightweight)
+images/
+*.pdf
+
