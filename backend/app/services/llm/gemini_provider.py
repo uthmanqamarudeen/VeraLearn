@@ -1,6 +1,6 @@
 """
-Google Gemini 1.5 Flash Provider
-Implements BaseLLMProvider with native structured JSON output and streaming tutor chat.
+Google Gemini Provider
+Implements BaseLLMProvider with JSON mode and streaming tutor chat.
 """
 
 import json
@@ -26,25 +26,41 @@ class GeminiProvider(BaseLLMProvider):
         self.model_name = model_name
         genai.configure(api_key=api_key)
 
-    def _get_model(self, response_schema=None):
-        generation_config = {}
-        if response_schema:
-            generation_config["response_mime_type"] = "application/json"
-            generation_config["response_schema"] = response_schema
-        return genai.GenerativeModel(
+    async def _generate_json(self, prompt: str, schema_cls):
+        schema_json = json.dumps(schema_cls.model_json_schema())
+        full_prompt = (
+            f"{prompt}\n\n"
+            f"IMPORTANT: You MUST respond ONLY with a valid JSON object matching this schema:\n"
+            f"{schema_json}\n"
+            f"Do NOT include any markdown codeblocks or text outside the JSON object."
+        )
+        model = genai.GenerativeModel(
             model_name=self.model_name,
             system_instruction=PromptEngine.SYSTEM_ROLE,
-            generation_config=generation_config,
+            generation_config={
+                "response_mime_type": "application/json",
+                "temperature": 0.2,
+            },
         )
+        response = await model.generate_content_async(full_prompt)
+        text = response.text.strip()
+        # Clean any accidental markdown fences if returned
+        if text.startswith("```json"):
+            text = text[7:]
+        if text.startswith("```"):
+            text = text[3:]
+        if text.endswith("```"):
+            text = text[:-3]
+        text = text.strip()
+
+        data = json.loads(text)
+        return schema_cls(**data)
 
     async def generate_notes(
         self, content: str, title: str, language: str = "English"
     ) -> NotesArtifactBase:
         prompt = PromptEngine.notes_prompt(title=title, content=content, language=language)
-        model = self._get_model(response_schema=NotesArtifactBase)
-        response = await model.generate_content_async(prompt)
-        data = json.loads(response.text)
-        return NotesArtifactBase(**data)
+        return await self._generate_json(prompt, NotesArtifactBase)
 
     async def generate_flashcards(
         self, content: str, title: str, target_count: int = 30, language: str = "English"
@@ -52,10 +68,7 @@ class GeminiProvider(BaseLLMProvider):
         prompt = PromptEngine.flashcards_prompt(
             title=title, content=content, count=target_count, language=language
         )
-        model = self._get_model(response_schema=FlashcardGenerationOutput)
-        response = await model.generate_content_async(prompt)
-        data = json.loads(response.text)
-        return FlashcardGenerationOutput(**data)
+        return await self._generate_json(prompt, FlashcardGenerationOutput)
 
     async def generate_quiz(
         self, content: str, title: str, target_count: int = 25, language: str = "English"
@@ -63,10 +76,7 @@ class GeminiProvider(BaseLLMProvider):
         prompt = PromptEngine.quiz_prompt(
             title=title, content=content, count=target_count, language=language
         )
-        model = self._get_model(response_schema=QuizGenerationOutput)
-        response = await model.generate_content_async(prompt)
-        data = json.loads(response.text)
-        return QuizGenerationOutput(**data)
+        return await self._generate_json(prompt, QuizGenerationOutput)
 
     async def generate_fill_in_blanks(
         self, content: str, title: str, target_count: int = 25, language: str = "English"
@@ -74,10 +84,7 @@ class GeminiProvider(BaseLLMProvider):
         prompt = PromptEngine.fill_in_blanks_prompt(
             title=title, content=content, count=target_count, language=language
         )
-        model = self._get_model(response_schema=FillInBlankGenerationOutput)
-        response = await model.generate_content_async(prompt)
-        data = json.loads(response.text)
-        return FillInBlankGenerationOutput(**data)
+        return await self._generate_json(prompt, FillInBlankGenerationOutput)
 
     async def generate_written_test(
         self, content: str, title: str, target_count: int = 20, language: str = "English"
@@ -85,19 +92,13 @@ class GeminiProvider(BaseLLMProvider):
         prompt = PromptEngine.written_test_prompt(
             title=title, content=content, count=target_count, language=language
         )
-        model = self._get_model(response_schema=WrittenTestGenerationOutput)
-        response = await model.generate_content_async(prompt)
-        data = json.loads(response.text)
-        return WrittenTestGenerationOutput(**data)
+        return await self._generate_json(prompt, WrittenTestGenerationOutput)
 
     async def generate_tutor_lesson(
         self, content: str, title: str, language: str = "English"
     ) -> TutorLessonBase:
         prompt = PromptEngine.tutor_lesson_prompt(title=title, content=content, language=language)
-        model = self._get_model(response_schema=TutorLessonBase)
-        response = await model.generate_content_async(prompt)
-        data = json.loads(response.text)
-        return TutorLessonBase(**data)
+        return await self._generate_json(prompt, TutorLessonBase)
 
     async def stream_tutor_chat(
         self, context_text: str, history: list[ChatMessage], user_message: str
@@ -124,7 +125,4 @@ class GeminiProvider(BaseLLMProvider):
         self, question: str, model_answer: str, student_answer: str
     ) -> WrittenEvaluationResponse:
         prompt = PromptEngine.written_eval_prompt(question, model_answer, student_answer)
-        model = self._get_model(response_schema=WrittenEvaluationResponse)
-        response = await model.generate_content_async(prompt)
-        data = json.loads(response.text)
-        return WrittenEvaluationResponse(**data)
+        return await self._generate_json(prompt, WrittenEvaluationResponse)
