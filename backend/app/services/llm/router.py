@@ -20,7 +20,7 @@ class LLMRouter:
 
         if provider_type == "gemini":
             api_key = os.getenv("GEMINI_API_KEY", "")
-            model = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+            model = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
             return GeminiProvider(api_key=api_key, model_name=model)
 
         elif provider_type == "deepseek":

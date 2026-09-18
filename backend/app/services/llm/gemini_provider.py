@@ -21,7 +21,7 @@ from .prompt_engine import PromptEngine
 
 
 class GeminiProvider(BaseLLMProvider):
-    def __init__(self, api_key: str, model_name: str = "gemini-1.5-flash"):
+    def __init__(self, api_key: str, model_name: str = "gemini-3.6-flash"):
         self.api_key = api_key
         self.model_name = model_name
         genai.configure(api_key=api_key)
