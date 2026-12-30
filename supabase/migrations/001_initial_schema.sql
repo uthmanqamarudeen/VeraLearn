@@ -53,7 +53,8 @@ create table if not exists public.notes (
   title text not null,
   content_markdown text not null,
   sections jsonb default '[]'::jsonb, -- Structured topic hierarchy
-  created_at timestamptz default timezone('utc'::text, now()) not null
+  created_at timestamptz default timezone('utc'::text, now()) not null,
+  unique(study_set_id)
 );
 
 -- 7. FLASHCARDS ARTIFACT
@@ -100,6 +101,7 @@ create table if not exists public.written_questions (
   prompt text not null,
   model_answer text not null,
   explanation text not null,
+  rubric_keywords jsonb default '[]'::jsonb,
   topic_tag text,
   order_index integer not null default 0,
   created_at timestamptz default timezone('utc'::text, now()) not null
@@ -114,7 +116,8 @@ create table if not exists public.tutor_lessons (
   analogies jsonb default '[]'::jsonb,
   think_about_it_prompts jsonb default '[]'::jsonb,
   summary text,
-  created_at timestamptz default timezone('utc'::text, now()) not null
+  created_at timestamptz default timezone('utc'::text, now()) not null,
+  unique(study_set_id)
 );
 
 -- 12. INTERACTIVE TUTOR CHAT (GROUNDED MULTI-TURN CONVERSATIONS)
@@ -155,6 +158,7 @@ create table if not exists public.item_mastery (
 
 -- 14. INDEXES FOR HIGH-EFFICIENCY QUERIES
 create index if not exists idx_study_sets_user on public.study_sets(user_id);
+create index if not exists idx_source_documents_set on public.source_documents(study_set_id);
 create index if not exists idx_flashcards_set on public.flashcards(study_set_id);
 create index if not exists idx_quiz_set on public.quiz_questions(study_set_id);
 create index if not exists idx_blanks_set on public.fill_in_blanks(study_set_id);
@@ -177,11 +181,16 @@ alter table public.tutor_conversations enable row level security;
 alter table public.tutor_messages enable row level security;
 alter table public.item_mastery enable row level security;
 
--- Profiles: users can select/update their own profile
+-- Profiles: users can view and update their own profile, but cannot self-upgrade tier
 create policy "Users can view own profile" on public.profiles
   for select using (auth.uid() = id);
 create policy "Users can update own profile" on public.profiles
-  for update using (auth.uid() = id);
+  for update
+  using (auth.uid() = id)
+  with check (
+    auth.uid() = id
+    and tier = (select p.tier from public.profiles p where p.id = auth.uid())
+  );
 
 -- Study Sets: users can only manage their own sets
 create policy "Users can view own study sets" on public.study_sets
@@ -189,59 +198,98 @@ create policy "Users can view own study sets" on public.study_sets
 create policy "Users can insert own study sets" on public.study_sets
   for insert with check (auth.uid() = user_id);
 create policy "Users can update own study sets" on public.study_sets
-  for update using (auth.uid() = user_id);
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "Users can delete own study sets" on public.study_sets
   for delete using (auth.uid() = user_id);
 
--- Child Artifacts Policy Helper (via study_sets join)
+-- Source Documents: scoped strictly to owning study_set
+create policy "Users view source documents" on public.source_documents
+  for select using (exists (select 1 from public.study_sets s where s.id = source_documents.study_set_id and s.user_id = auth.uid()));
+create policy "Users manage source documents" on public.source_documents
+  for all
+  using (exists (select 1 from public.study_sets s where s.id = source_documents.study_set_id and s.user_id = auth.uid()))
+  with check (exists (select 1 from public.study_sets s where s.id = source_documents.study_set_id and s.user_id = auth.uid()));
+
+-- Child Artifacts Policies (via study_sets join with explicit USING and WITH CHECK)
 create policy "Users view child items" on public.flashcards
   for select using (exists (select 1 from public.study_sets s where s.id = flashcards.study_set_id and s.user_id = auth.uid()));
 create policy "Users manage flashcards" on public.flashcards
-  for all using (exists (select 1 from public.study_sets s where s.id = flashcards.study_set_id and s.user_id = auth.uid()));
+  for all
+  using (exists (select 1 from public.study_sets s where s.id = flashcards.study_set_id and s.user_id = auth.uid()))
+  with check (exists (select 1 from public.study_sets s where s.id = flashcards.study_set_id and s.user_id = auth.uid()));
 
 create policy "Users view quiz questions" on public.quiz_questions
   for select using (exists (select 1 from public.study_sets s where s.id = quiz_questions.study_set_id and s.user_id = auth.uid()));
 create policy "Users manage quiz questions" on public.quiz_questions
-  for all using (exists (select 1 from public.study_sets s where s.id = quiz_questions.study_set_id and s.user_id = auth.uid()));
+  for all
+  using (exists (select 1 from public.study_sets s where s.id = quiz_questions.study_set_id and s.user_id = auth.uid()))
+  with check (exists (select 1 from public.study_sets s where s.id = quiz_questions.study_set_id and s.user_id = auth.uid()));
 
 create policy "Users view fill in blanks" on public.fill_in_blanks
   for select using (exists (select 1 from public.study_sets s where s.id = fill_in_blanks.study_set_id and s.user_id = auth.uid()));
 create policy "Users manage fill in blanks" on public.fill_in_blanks
-  for all using (exists (select 1 from public.study_sets s where s.id = fill_in_blanks.study_set_id and s.user_id = auth.uid()));
+  for all
+  using (exists (select 1 from public.study_sets s where s.id = fill_in_blanks.study_set_id and s.user_id = auth.uid()))
+  with check (exists (select 1 from public.study_sets s where s.id = fill_in_blanks.study_set_id and s.user_id = auth.uid()));
 
 create policy "Users view written questions" on public.written_questions
   for select using (exists (select 1 from public.study_sets s where s.id = written_questions.study_set_id and s.user_id = auth.uid()));
 create policy "Users manage written questions" on public.written_questions
-  for all using (exists (select 1 from public.study_sets s where s.id = written_questions.study_set_id and s.user_id = auth.uid()));
+  for all
+  using (exists (select 1 from public.study_sets s where s.id = written_questions.study_set_id and s.user_id = auth.uid()))
+  with check (exists (select 1 from public.study_sets s where s.id = written_questions.study_set_id and s.user_id = auth.uid()));
 
 create policy "Users view notes" on public.notes
   for select using (exists (select 1 from public.study_sets s where s.id = notes.study_set_id and s.user_id = auth.uid()));
 create policy "Users manage notes" on public.notes
-  for all using (exists (select 1 from public.study_sets s where s.id = notes.study_set_id and s.user_id = auth.uid()));
+  for all
+  using (exists (select 1 from public.study_sets s where s.id = notes.study_set_id and s.user_id = auth.uid()))
+  with check (exists (select 1 from public.study_sets s where s.id = notes.study_set_id and s.user_id = auth.uid()));
 
 create policy "Users view tutor lessons" on public.tutor_lessons
   for select using (exists (select 1 from public.study_sets s where s.id = tutor_lessons.study_set_id and s.user_id = auth.uid()));
 create policy "Users manage tutor lessons" on public.tutor_lessons
-  for all using (exists (select 1 from public.study_sets s where s.id = tutor_lessons.study_set_id and s.user_id = auth.uid()));
+  for all
+  using (exists (select 1 from public.study_sets s where s.id = tutor_lessons.study_set_id and s.user_id = auth.uid()))
+  with check (exists (select 1 from public.study_sets s where s.id = tutor_lessons.study_set_id and s.user_id = auth.uid()));
 
 create policy "Users manage tutor conversations" on public.tutor_conversations
-  for all using (auth.uid() = user_id);
+  for all
+  using (auth.uid() = user_id)
+  with check (
+    auth.uid() = user_id
+    and exists (select 1 from public.study_sets s where s.id = tutor_conversations.study_set_id and s.user_id = auth.uid())
+  );
 
 create policy "Users manage tutor messages" on public.tutor_messages
-  for all using (auth.uid() = user_id);
+  for all
+  using (auth.uid() = user_id)
+  with check (
+    auth.uid() = user_id
+    and exists (select 1 from public.study_sets s where s.id = tutor_messages.study_set_id and s.user_id = auth.uid())
+  );
 
 create policy "Users manage item mastery" on public.item_mastery
-  for all using (auth.uid() = user_id);
+  for all
+  using (auth.uid() = user_id)
+  with check (
+    auth.uid() = user_id
+    and exists (select 1 from public.study_sets s where s.id = item_mastery.study_set_id and s.user_id = auth.uid())
+  );
 
 -- 16. PROFILE AUTO-CREATION TRIGGER
 create or replace function public.handle_new_user()
-returns trigger as $$
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
 begin
   insert into public.profiles (id, email, full_name, avatar_url)
   values (new.id, new.email, new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'avatar_url');
   return new;
 end;
-$$ language plpgsql security definer;
+$$;
 
 create or replace trigger on_auth_user_created
   after insert on auth.users

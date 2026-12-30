@@ -133,7 +133,15 @@ COURSE REFERENCE MATERIAL:
 """
 
     @staticmethod
-    def written_eval_prompt(question: str, model_answer: str, student_answer: str) -> str:
+    def written_eval_prompt(
+        question: str,
+        model_answer: str,
+        student_answer: str,
+        rubric_keywords: list[str] | None = None,
+    ) -> str:
+        rubric_block = ""
+        if rubric_keywords:
+            rubric_block = f"\nKEY RUBRIC CONCEPTS:\n- " + "\n- ".join(rubric_keywords) + "\n"
         return f"""
 Evaluate the following student written test response against the model answer.
 
@@ -142,7 +150,7 @@ QUESTION:
 
 BENCHMARK MODEL ANSWER:
 {model_answer}
-
+{rubric_block}
 STUDENT RESPONSE:
 {student_answer}
 

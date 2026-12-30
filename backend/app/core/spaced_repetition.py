@@ -66,7 +66,7 @@ def calculate_sm2_update(
 
         new_repetitions = repetitions + 1
 
-        # Map repetitions to Studley's 4-tier mastery badges
+        # Map repetitions to VeraLearn's 4-tier mastery badges
         if new_repetitions == 1:
             new_status = "learning"
         elif new_repetitions in (2, 3):

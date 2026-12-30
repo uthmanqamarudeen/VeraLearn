@@ -1,1 +1,1 @@
-"""Studley AI Application Package"""
+"""VeraLearn AI Application Package"""

@@ -22,6 +22,8 @@ from .prompt_engine import PromptEngine
 
 class OpenAICompatibleProvider(BaseLLMProvider):
     def __init__(self, api_key: str, model_name: str, base_url: str | None = None):
+        if not api_key or not api_key.strip():
+            raise ValueError("API key is required to initialize OpenAICompatibleProvider.")
         self.client = AsyncOpenAI(api_key=api_key, base_url=base_url)
         self.model_name = model_name
 
@@ -41,7 +43,10 @@ class OpenAICompatibleProvider(BaseLLMProvider):
             ],
             temperature=0.2,
         )
-        data = json.loads(response.choices[0].message.content)
+        raw_content = response.choices[0].message.content
+        if not raw_content:
+            raise ValueError("LLM provider returned an empty response.")
+        data = json.loads(raw_content)
         return schema_cls(**data)
 
     async def generate_notes(
@@ -102,7 +107,13 @@ class OpenAICompatibleProvider(BaseLLMProvider):
                 yield content
 
     async def evaluate_written_answer(
-        self, question: str, model_answer: str, student_answer: str
+        self,
+        question: str,
+        model_answer: str,
+        student_answer: str,
+        rubric_keywords: list[str] | None = None,
     ) -> WrittenEvaluationResponse:
-        prompt = PromptEngine.written_eval_prompt(question, model_answer, student_answer)
+        prompt = PromptEngine.written_eval_prompt(
+            question, model_answer, student_answer, rubric_keywords=rubric_keywords
+        )
         return await self._generate_json(prompt, WrittenEvaluationResponse)

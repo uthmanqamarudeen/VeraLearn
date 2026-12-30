@@ -21,7 +21,9 @@ from .prompt_engine import PromptEngine
 
 
 class GeminiProvider(BaseLLMProvider):
-    def __init__(self, api_key: str, model_name: str = "gemini-3.6-flash"):
+    def __init__(self, api_key: str, model_name: str = "gemini-2.5-flash"):
+        if not api_key or not api_key.strip():
+            raise ValueError("GEMINI_API_KEY is required to initialize GeminiProvider.")
         self.api_key = api_key
         self.model_name = model_name
         genai.configure(api_key=api_key)
@@ -122,7 +124,13 @@ class GeminiProvider(BaseLLMProvider):
                 yield chunk.text
 
     async def evaluate_written_answer(
-        self, question: str, model_answer: str, student_answer: str
+        self,
+        question: str,
+        model_answer: str,
+        student_answer: str,
+        rubric_keywords: list[str] | None = None,
     ) -> WrittenEvaluationResponse:
-        prompt = PromptEngine.written_eval_prompt(question, model_answer, student_answer)
+        prompt = PromptEngine.written_eval_prompt(
+            question, model_answer, student_answer, rubric_keywords=rubric_keywords
+        )
         return await self._generate_json(prompt, WrittenEvaluationResponse)

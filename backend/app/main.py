@@ -4,7 +4,7 @@ FastAPI Application Entry Point
 """
 
 import os
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 
@@ -21,14 +21,27 @@ app = FastAPI(
 )
 
 # CORS Configuration
-origins = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+raw_origins = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 # Include Routers
 app.include_router(generate_router, prefix="/api/v1")
@@ -40,8 +53,7 @@ app.include_router(tutor_router, prefix="/api/v1")
 async def health_check():
     return {
         "status": "healthy",
-        "active_llm": os.getenv("ACTIVE_LLM_PROVIDER", "gemini"),
-        "supabase_connected": bool(os.getenv("NEXT_PUBLIC_SUPABASE_URL")),
+        "version": "1.0.0",
     }
 
 
@@ -50,4 +62,5 @@ if __name__ == "__main__":
 
     port = int(os.getenv("BACKEND_PORT", 8000))
     host = os.getenv("BACKEND_HOST", "0.0.0.0")
-    uvicorn.run("app.main:app", host=host, port=port, reload=True)
+    is_dev = os.getenv("ENVIRONMENT", "development").lower() == "development"
+    uvicorn.run("app.main:app", host=host, port=port, reload=is_dev)

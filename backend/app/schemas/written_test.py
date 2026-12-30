@@ -1,5 +1,5 @@
 from uuid import UUID, uuid4
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class WrittenQuestionBase(BaseModel):
@@ -31,15 +31,14 @@ class WrittenQuestion(WrittenQuestionBase):
     study_set_id: UUID
     order_index: int = 0
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class WrittenEvaluationRequest(BaseModel):
-    question_prompt: str
-    model_answer: str
-    rubric_keywords: list[str] = []
-    student_response: str
+    question_prompt: str = Field(..., min_length=1, max_length=4000)
+    model_answer: str = Field(..., min_length=1, max_length=6000)
+    rubric_keywords: list[str] = Field(default_factory=list, max_length=25)
+    student_response: str = Field(..., min_length=1, max_length=10000)
 
 
 class WrittenEvaluationResponse(BaseModel):

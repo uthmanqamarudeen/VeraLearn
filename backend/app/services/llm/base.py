@@ -71,7 +71,11 @@ class BaseLLMProvider(ABC):
 
     @abstractmethod
     async def evaluate_written_answer(
-        self, question: str, model_answer: str, student_answer: str
+        self,
+        question: str,
+        model_answer: str,
+        student_answer: str,
+        rubric_keywords: list[str] | None = None,
     ) -> WrittenEvaluationResponse:
         """Grade student written response against model answer and provide feedback."""
         pass

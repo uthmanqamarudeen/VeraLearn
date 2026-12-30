@@ -3,25 +3,33 @@ Mastery & Spaced Repetition API
 Handles SM-2 active recall progression across all question types.
 """
 
+from typing import Literal
 from uuid import UUID
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+from ...core.security import (
+    AuthenticatedUser,
+    rate_limit,
+    require_auth,
+    verify_study_set_ownership,
+)
 from ...core.spaced_repetition import (
+    MasteryTier,
     SpacedRepetitionState,
     calculate_sm2_update,
     evaluate_binary_attempt,
-    MasteryTier,
 )
 from ...core.supabase_client import get_supabase_client
 from ...schemas import StudySetMasterySummary
 
 router = APIRouter(prefix="/mastery", tags=["Mastery & Spaced Repetition"])
 
+ItemType = Literal["flashcard", "quiz", "fill_in_blank", "written"]
+
 
 class MasteryUpdateRequest(BaseModel):
-    user_id: UUID
     study_set_id: UUID
-    item_type: str = Field(..., description="'flashcard', 'quiz', 'fill_in_blank', or 'written'")
+    item_type: ItemType
     item_id: UUID
     is_correct: bool
     was_easy: bool = False
@@ -40,16 +48,22 @@ class MasteryUpdateResponse(BaseModel):
 
 
 @router.post("/attempt", response_model=MasteryUpdateResponse)
-async def record_study_attempt(request: MasteryUpdateRequest):
+async def record_study_attempt(
+    request: MasteryUpdateRequest,
+    current_user: AuthenticatedUser = Depends(require_auth),
+    _rl: None = Depends(rate_limit(60, 60)),
+):
     supabase = get_supabase_client()
     current_state = SpacedRepetitionState()
+    user_id_str = str(current_user.user_id)
 
     if supabase:
-        # Fetch existing state if recorded
+        verify_study_set_ownership(supabase, request.study_set_id, current_user.user_id)
+
         existing = (
             supabase.table("item_mastery")
             .select("*")
-            .eq("user_id", str(request.user_id))
+            .eq("user_id", user_id_str)
             .eq("item_type", request.item_type)
             .eq("item_id", str(request.item_id))
             .execute()
@@ -63,17 +77,16 @@ async def record_study_attempt(request: MasteryUpdateRequest):
                 status=row.get("status", "unfamiliar"),
             )
 
-    # Compute SM-2 update
+    # Compute SM-2 update authoritatively on the server
     if request.quality_score is not None:
         updated = calculate_sm2_update(current_state, request.quality_score)
     else:
         updated = evaluate_binary_attempt(current_state, request.is_correct, request.was_easy)
 
-    # Save to database
     if supabase:
         supabase.table("item_mastery").upsert(
             {
-                "user_id": str(request.user_id),
+                "user_id": user_id_str,
                 "study_set_id": str(request.study_set_id),
                 "item_type": request.item_type,
                 "item_id": str(request.item_id),
@@ -100,27 +113,33 @@ async def record_study_attempt(request: MasteryUpdateRequest):
 
 
 @router.get("/summary/{study_set_id}", response_model=StudySetMasterySummary)
-async def get_study_set_mastery_summary(study_set_id: UUID, user_id: UUID = Query(...)):
+async def get_study_set_mastery_summary(
+    study_set_id: UUID,
+    current_user: AuthenticatedUser = Depends(require_auth),
+    _rl: None = Depends(rate_limit(60, 60)),
+):
     supabase = get_supabase_client()
     if not supabase:
-        # Default mock if no Supabase configured
-        return StudySetMasterySummary(
-            unfamiliar=10, learning=5, familiar=2, mastered=1, total_questions=18
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database service is not configured.",
         )
+
+    verify_study_set_ownership(supabase, study_set_id, current_user.user_id)
 
     res = (
         supabase.table("item_mastery")
         .select("status")
         .eq("study_set_id", str(study_set_id))
-        .eq("user_id", str(user_id))
+        .eq("user_id", str(current_user.user_id))
         .execute()
     )
 
     counts = {"unfamiliar": 0, "learning": 0, "familiar": 0, "mastered": 0}
     for row in res.data:
-        status = row.get("status", "unfamiliar")
-        if status in counts:
-            counts[status] += 1
+        item_status = row.get("status", "unfamiliar")
+        if item_status in counts:
+            counts[item_status] += 1
 
     total = sum(counts.values())
     return StudySetMasterySummary(

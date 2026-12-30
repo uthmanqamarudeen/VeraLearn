@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid4
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 StudyMethod = Literal[
     "notes",
@@ -16,7 +16,7 @@ StudyMethod = Literal[
 class StudySetBase(BaseModel):
     title: str
     description: str | None = None
-    language: str = "English"
+    language: str = Field("English", min_length=2, max_length=50)
 
 
 class StudySetCreate(StudySetBase):
@@ -44,8 +44,7 @@ class StudySetDetail(StudySetBase):
     has_written_test: bool = False
     has_tutor_lesson: bool = False
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class OnDemandGenerationRequest(BaseModel):
@@ -55,4 +54,4 @@ class OnDemandGenerationRequest(BaseModel):
         min_length=1,
         description="List of study methods selected by the student to generate",
     )
-    language: str = "English"
+    language: str = Field("English", min_length=2, max_length=50)
