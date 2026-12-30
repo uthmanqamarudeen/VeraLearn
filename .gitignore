@@ -4,12 +4,22 @@
 
 # 1. Environment & Sensitive Credentials
 .env
-.env.local
-.env.*.local
+.env.*
 *.env
 !.env.example
+!frontend/.env.example
 
-# 2. Node & Frontend (Next.js)
+# 2. Local Databases, Keys & Certificates
+*.sqlite
+*.sqlite3
+*.sqlite*
+*.db
+*.pem
+*.key
+keys/
+*.bak
+
+# 3. Node & Frontend (Next.js)
 frontend/node_modules/
 node_modules/
 frontend/.next/
@@ -19,12 +29,15 @@ out/
 frontend/build/
 build/
 dist/
+coverage/
+frontend/coverage/
+*.tsbuildinfo
 .npm
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# 3. Python & Backend
+# 4. Python & Backend
 backend/venv/
 venv/
 .venv/
@@ -35,10 +48,12 @@ __pycache__/
 *$py.class
 *.so
 .pytest_cache/
+.ruff_cache/
 .coverage
 htmlcov/
+backend/scripts/
 
-# 4. OS & Editor Artifacts
+# 5. OS & Editor Artifacts
 .DS_Store
 Thumbs.db
 desktop.ini
@@ -47,13 +62,12 @@ desktop.ini
 *.sublime-project
 *.sublime-workspace
 
-# 5. Local Scratch & Logs
+# 6. Local Scratch & Logs
 *.log
 scratch/
 temp/
 tmp/
 
-# 6. Reference Material & UI Screenshots (Keep repo lightweight)
+# 7. Reference Material & Local UI Captures (Keep repo lightweight)
 images/
 *.pdf
-

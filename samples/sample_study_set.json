@@ -1,0 +1,142 @@
+{
+  "title": "Mammalian Anatomy and Physiology",
+  "language": "English",
+  "description": "Original sample study set demonstrating VeraLearn's active recall modalities.",
+  "flashcards": [
+    {
+      "id": "fc-1",
+      "question": "What is anatomy?",
+      "answer": "Anatomy is the study of the structure of living organisms, examining bones, muscles, organs, and tissues to understand how the body is organized.",
+      "topic_tag": "Foundations",
+      "order_index": 0,
+      "mastery_status": "unfamiliar"
+    },
+    {
+      "id": "fc-2",
+      "question": "What is the role of troponin in muscle contraction?",
+      "answer": "Troponin acts as a calcium-dependent switch that binds calcium ions, shifting tropomyosin to expose the myosin-binding sites on actin.",
+      "topic_tag": "Muscular System",
+      "order_index": 1,
+      "mastery_status": "unfamiliar"
+    },
+    {
+      "id": "fc-3",
+      "question": "What is the difference between cancellous and compact bone?",
+      "answer": "Cancellous bone has an open, interlacing spongy framework, whereas compact bone is dense and solid due to additional deposition of calcium salts into osteons.",
+      "topic_tag": "Skeletal System",
+      "order_index": 2,
+      "mastery_status": "unfamiliar"
+    },
+    {
+      "id": "fc-4",
+      "question": "What are the three structural layers of mammalian skin?",
+      "answer": "The three structural layers of mammalian skin are the epidermis, the dermis, and the subcutis (hypodermis).",
+      "topic_tag": "Integumentary System",
+      "order_index": 3,
+      "mastery_status": "unfamiliar"
+    },
+    {
+      "id": "fc-5",
+      "question": "What is the sliding filament model of muscle contraction?",
+      "answer": "Thick (myosin) and thin (actin) filaments slide past one another as cross-bridges pull actin toward the center of the sarcomere without the filaments themselves shortening.",
+      "topic_tag": "Muscular System",
+      "order_index": 4,
+      "mastery_status": "unfamiliar"
+    }
+  ],
+  "quiz_questions": [
+    {
+      "id": "qz-1",
+      "question": "What is an important general function of the skin's barrier?",
+      "options": [
+        "It limits passage of water, electrolytes, and harmful substances",
+        "It allows unrestricted movement of all chemicals into the body",
+        "It prevents all exchange between the body and environment",
+        "It replaces the functions of the circulatory and nervous systems"
+      ],
+      "correct_option_index": 0,
+      "explanation": "The skin acts as an active physical and chemical interface, selectively controlling water and electrolyte permeability while shielding against pathogens and mechanical injury.",
+      "topic_tag": "Integumentary System",
+      "order_index": 0,
+      "mastery_status": "unfamiliar"
+    },
+    {
+      "id": "qz-2",
+      "question": "What characterizes slow muscle fibers?",
+      "options": [
+        "They produce only brief, powerful contractions and fatigue rapidly",
+        "They support sustained contractions and resist fatigue",
+        "They lack mitochondria and myoglobin completely",
+        "They function only under anaerobic conditions"
+      ],
+      "correct_option_index": 1,
+      "explanation": "Slow (red) muscle fibers have extensive capillary blood supplies, abundant myoglobin, and high mitochondrial density, making them fatigue-resistant for sustained posture.",
+      "topic_tag": "Muscular System",
+      "order_index": 1,
+      "mastery_status": "unfamiliar"
+    },
+    {
+      "id": "qz-3",
+      "question": "Which pelvic bone is the largest and longest part of each innominate bone?",
+      "options": ["Ischium", "Pubis", "Ilium", "Acetabulum"],
+      "correct_option_index": 2,
+      "explanation": "Each innominate bone of the pelvic girdle consists of the ilium, ischium, and pubis; the ilium forms the largest and longest upper part.",
+      "topic_tag": "Skeletal System",
+      "order_index": 2,
+      "mastery_status": "unfamiliar"
+    }
+  ],
+  "fill_in_blanks": [
+    {
+      "id": "fib-1",
+      "prompt_with_blank": "The study of the structure of living organisms is called __________.",
+      "blank_answer": "anatomy",
+      "full_sentence": "The study of the structure of living organisms is called anatomy.",
+      "hint": "Begins with \"A\", counterpart to physiology",
+      "order_index": 0,
+      "mastery_status": "unfamiliar"
+    },
+    {
+      "id": "fib-2",
+      "prompt_with_blank": "The calcium-dependent switch that controls muscle contraction is __________.",
+      "blank_answer": "troponin",
+      "full_sentence": "The calcium-dependent switch that controls muscle contraction is troponin.",
+      "hint": "A complex of three globular proteins on thin filaments",
+      "order_index": 1,
+      "mastery_status": "unfamiliar"
+    },
+    {
+      "id": "fib-3",
+      "prompt_with_blank": "Bone that develops from eroding embryonic cartilage is called __________ bone.",
+      "blank_answer": "endochondral",
+      "full_sentence": "Bone that develops from eroding embryonic cartilage is called endochondral bone.",
+      "hint": "Contrasts with intramembranous bone formation",
+      "order_index": 2,
+      "mastery_status": "unfamiliar"
+    }
+  ],
+  "written_questions": [
+    {
+      "id": "wr-1",
+      "prompt": "What is anatomy, and what does it examine in animals?",
+      "model_answer": "Anatomy is the study of the structure of living organisms. In animals, it examines structures such as bones, muscles, organs, and tissues to understand how the body is organized.",
+      "explanation": "Anatomy describes how the body is organized structurally, establishing the structural framework that makes physiological function possible.",
+      "rubric_keywords": ["structure", "bones", "muscles", "organs", "tissues"],
+      "order_index": 0,
+      "mastery_status": "unfamiliar"
+    },
+    {
+      "id": "wr-2",
+      "prompt": "Distinguish between endochondral and intramembranous bone formation.",
+      "model_answer": "Endochondral bone develops by replacing embryonic cartilage models (e.g. long bones), whereas intramembranous bone develops directly from sheets of embryonic cells without a cartilage precursor (e.g. cranial and facial bones).",
+      "explanation": "These two distinct developmental pathways account for all bones of the mammalian skeleton.",
+      "rubric_keywords": ["embryonic cartilage", "sheets of cells", "long bones", "cranial bones"],
+      "order_index": 1,
+      "mastery_status": "unfamiliar"
+    }
+  ],
+  "notes": {
+    "title": "Mammalian Anatomy and Physiology - Notes",
+    "content_markdown": "# The Mammalian Body\n\n## Foundations of Structure & Function\n- **Anatomy**: The study of internal and external structures.\n- **Physiology**: The study of functional mechanisms."
+  }
+}

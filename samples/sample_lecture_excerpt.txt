@@ -1,0 +1,18 @@
+Foundations of Mammalian Anatomy and Physiology
+
+1. Structure and Function
+Anatomy is the study of the biological structure and spatial organization of living organisms, examining bones, muscles, organs, and tissues. Physiology explains how those structures work together to sustain homeostasis and survival.
+
+2. The Integumentary System (Skin)
+Mammalian skin is composed of three main layers:
+- Epidermis: stratified squamous epithelium forming the outer barrier.
+- Dermis: dense connective tissue containing vessels, nerves, and follicles.
+- Subcutis (Hypodermis): deeper layer rich in adipose tissue for insulation and cushioning.
+
+Keratinocytes mature upward from the stratum basale through the stratum spinosum and granulosum to become flattened, keratin-filled corneocytes in the stratum corneum. Melanocytes synthesize UV-absorbing melanin.
+
+3. Skeletal System Overview
+Bone tissue occurs in two primary architectural forms: compact bone (dense osteons hardened by calcium salts) and cancellous bone (open, spongy trabecular framework). During development, endochondral ossification replaces embryonic cartilage templates (such as long bones), whereas intramembranous ossification forms bone directly from sheets of embryonic mesenchymal cells (such as flat cranial bones).
+
+4. Muscular Contraction
+According to the sliding filament model, thick myosin filaments and thin actin filaments slide past one another as cross-bridges pull actin toward the center of each sarcomere. Calcium ions bind to troponin, shifting tropomyosin away from myosin-binding sites on actin. Slow (red) fibers resist fatigue for sustained posture using abundant mitochondria and myoglobin, while fast fibers deliver brief, powerful bursts of force.

@@ -1,0 +1,12 @@
+[project]
+name = "veralearn-backend"
+version = "1.0.0"
+description = "FastAPI backend powering VeraLearn's document ingestion, LLM routing, SM-2 spaced repetition, and AI tutoring."
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Uthman Qamarudeen" }]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"

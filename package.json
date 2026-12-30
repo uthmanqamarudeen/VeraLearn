@@ -1,0 +1,20 @@
+{
+  "name": "veralearn",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-powered active recall study platform with SM-2 spaced repetition, multi-modal generation, and grounded conversational tutoring.",
+  "author": "Uthman Qamarudeen",
+  "license": "MIT",
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
+    "security:check": "node scripts/security-check.mjs",
+    "lint:frontend": "npm --prefix frontend run lint && npm --prefix frontend run typecheck",
+    "lint:backend": "node scripts/run-backend-checks.mjs lint",
+    "lint": "npm run lint:frontend && npm run lint:backend",
+    "test:backend": "node scripts/run-backend-checks.mjs test",
+    "test:frontend": "node --test frontend/tests/*.test.mjs",
+    "test": "npm run test:backend && npm run test:frontend",
+    "build": "npm --prefix frontend run build",
+    "verify": "npm run lint && npm run security:check && npm run test && npm run build"
+  }
+}
