@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   FileText,
@@ -15,13 +15,24 @@ import {
   Plus,
   Loader2,
   Sparkles,
+  AlertCircle,
 } from 'lucide-react';
 import { StudyMethod } from '@/types';
+import { getApiBaseUrl, getAuthHeaders } from '@/lib/api';
+
+const MAX_PDF_BYTES = 20 * 1024 * 1024;
+
+interface UploadSuccessPayload {
+  study_set_id?: string | null;
+  title?: string;
+  pages?: number;
+  selected_methods: StudyMethod[];
+}
 
 interface GenerateModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onGenerateSuccess: (newSetData: any) => void;
+  onGenerateSuccess: (newSetData: UploadSuccessPayload) => void;
 }
 
 type Step = 'select_file' | 'choose_methods' | 'generating';
@@ -43,58 +54,99 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
   ]);
   const [language, setLanguage] = useState('English');
   const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setStep('select_file');
+      setSelectedFile(null);
+      setError(null);
+      setIsUploading(false);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setSelectedFile(e.target.files[0]);
+    setError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      setError('Only PDF files are currently supported.');
+      return;
     }
+    if (file.size > MAX_PDF_BYTES) {
+      setError('PDF exceeds the 20 MB maximum file size limit.');
+      return;
+    }
+    setSelectedFile(file);
   };
 
-  const toggleMethod = (method: StudyMethod) => {
+  const toggleMethod = (method: StudyMethod, disabled?: boolean) => {
+    if (disabled) return;
     setSelectedMethods((prev) =>
       prev.includes(method) ? prev.filter((m) => m !== method) : [...prev, method]
     );
   };
 
   const handleStartGeneration = async () => {
-    if (!selectedFile) return;
+    if (!selectedFile || selectedMethods.length === 0 || isUploading) return;
+    setError(null);
     setIsUploading(true);
     setStep('generating');
 
     try {
       const formData = new FormData();
       formData.append('file', selectedFile);
-      formData.append('user_id', '00000000-0000-0000-0000-000000000000');
       formData.append('selected_methods', selectedMethods.join(','));
       formData.append('language', language);
 
-      const res = await fetch('http://localhost:8000/api/v1/generate/upload', {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${getApiBaseUrl()}/api/v1/generate/upload`, {
         method: 'POST',
+        headers,
         body: formData,
       });
 
-      const data = await res.json();
+      if (!res.ok) {
+        let detail = `Upload failed (HTTP ${res.status}).`;
+        if (res.status === 401) {
+          detail = 'Please sign in first to upload PDFs and create a study set.';
+        } else {
+          try {
+            const errJson = (await res.json()) as { detail?: string };
+            if (errJson?.detail) detail = errJson.detail;
+          } catch {
+            // Keep default HTTP message.
+          }
+        }
+        throw new Error(detail);
+      }
+
+      const data = (await res.json()) as UploadSuccessPayload;
       onGenerateSuccess(data);
       onClose();
     } catch (err) {
-      // Offline fallback simulation
-      setTimeout(() => {
-        onGenerateSuccess({
-          title: selectedFile.name.replace('.pdf', ''),
-          selected_methods: selectedMethods,
-        });
-        onClose();
-      }, 2000);
+      setStep('choose_methods');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to reach the backend service. Ensure FastAPI is running and you are signed in.'
+      );
     } finally {
       setIsUploading(false);
     }
   };
 
-  const METHOD_CARDS: { id: StudyMethod; label: string; icon: React.FC<{ className?: string }> }[] = [
+  const METHOD_CARDS: {
+    id: StudyMethod;
+    label: string;
+    icon: React.FC<{ className?: string }>;
+    comingSoon?: boolean;
+  }[] = [
     { id: 'notes', label: 'Notes', icon: FileText },
-    { id: 'podcast', label: 'Podcast', icon: Headphones },
+    { id: 'podcast', label: 'Podcast', icon: Headphones, comingSoon: true },
     { id: 'flashcards', label: 'Flashcards', icon: Layers },
     { id: 'quiz', label: 'Quiz', icon: CheckSquare },
     { id: 'written_test', label: 'Written', icon: ClipboardList },
@@ -103,12 +155,13 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
       <div className="w-full max-w-md bg-[#16171D] border border-[#272935] rounded-3xl p-6 shadow-2xl relative">
         {/* Close Button */}
         <button
           onClick={onClose}
           className="absolute top-5 right-5 p-2 text-zinc-400 hover:text-white rounded-full hover:bg-zinc-800 transition-colors"
+          aria-label="Close upload dialog"
         >
           <X className="w-5 h-5" />
         </button>
@@ -116,10 +169,17 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
         {/* STEP 1: Upload File */}
         {step === 'select_file' && (
           <div>
-            <h2 className="text-xl font-bold text-white mb-1">Please upload your file</h2>
+            <h2 className="text-xl font-bold text-white mb-1">Upload course material</h2>
             <p className="text-xs text-zinc-400 mb-6">
-              We will turn your file into insane, curriculum-grade study material.
+              Select a PDF lecture deck or textbook chapter (max 20 MB).
             </p>
+
+            {error && (
+              <div className="mb-4 p-3 rounded-xl bg-rose-950/40 border border-rose-500/40 text-xs text-rose-200 flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
 
             {!selectedFile ? (
               <label className="border-2 border-dashed border-[#2E313E] hover:border-[#FF5226] rounded-2xl p-8 flex flex-col items-center justify-center cursor-pointer transition-colors bg-[#111216]">
@@ -128,7 +188,7 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
                 <span className="text-xs text-zinc-500 mt-1">PDF lecture slides, textbook, notes</span>
                 <input
                   type="file"
-                  accept="application/pdf"
+                  accept="application/pdf,.pdf"
                   onChange={handleFileChange}
                   className="hidden"
                 />
@@ -150,6 +210,7 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
                   <button
                     onClick={() => setSelectedFile(null)}
                     className="p-2 text-zinc-500 hover:text-rose-400 rounded-lg hover:bg-zinc-800"
+                    aria-label="Remove selected file"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -160,7 +221,7 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
                   <span>Replace or select different file</span>
                   <input
                     type="file"
-                    accept="application/pdf"
+                    accept="application/pdf,.pdf"
                     onChange={handleFileChange}
                     className="hidden"
                   />
@@ -177,25 +238,36 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
           </div>
         )}
 
-        {/* STEP 2: Choose Methods (Matching 4.jpg) */}
+        {/* STEP 2: Choose Methods */}
         {step === 'choose_methods' && (
           <div>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-white">Choose Methods</h2>
             </div>
 
+            {error && (
+              <div className="mb-4 p-3 rounded-xl bg-rose-950/40 border border-rose-500/40 text-xs text-rose-200 flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-2.5 mb-6">
               {METHOD_CARDS.map((m) => {
                 const Icon = m.icon;
-                const isSelected = selectedMethods.includes(m.id);
+                const isSelected = !m.comingSoon && selectedMethods.includes(m.id);
                 return (
                   <button
                     key={m.id}
-                    onClick={() => toggleMethod(m.id)}
+                    type="button"
+                    disabled={m.comingSoon}
+                    onClick={() => toggleMethod(m.id, m.comingSoon)}
                     className={`p-4 rounded-2xl border text-left flex items-center gap-3 transition-all ${
-                      isSelected
-                        ? 'bg-[#232530] border-[#FF5226] text-white shadow-md shadow-[#FF5226]/10'
-                        : 'bg-[#181920] border-[#262833] text-zinc-400 hover:border-zinc-600'
+                      m.comingSoon
+                        ? 'bg-[#14151B] border-[#22242E] text-zinc-600 cursor-not-allowed'
+                        : isSelected
+                          ? 'bg-[#232530] border-[#FF5226] text-white shadow-md shadow-[#FF5226]/10'
+                          : 'bg-[#181920] border-[#262833] text-zinc-400 hover:border-zinc-600'
                     }`}
                   >
                     <Icon
@@ -203,7 +275,12 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
                         isSelected ? 'text-[#FF5226]' : 'text-zinc-500'
                       }`}
                     />
-                    <span className="text-xs font-semibold truncate">{m.label}</span>
+                    <div className="min-w-0 flex-1">
+                      <span className="text-xs font-semibold truncate block">{m.label}</span>
+                      {m.comingSoon && (
+                        <span className="text-[10px] text-zinc-500">Coming soon</span>
+                      )}
+                    </div>
                   </button>
                 );
               })}
@@ -218,24 +295,34 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
                 className="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer"
               >
                 <option value="English" className="bg-[#181920]">
-                  🇺🇸 English
+                  English
                 </option>
                 <option value="French" className="bg-[#181920]">
-                  🇫🇷 French
+                  French
                 </option>
                 <option value="Spanish" className="bg-[#181920]">
-                  🇪🇸 Spanish
+                  Spanish
                 </option>
               </select>
             </div>
 
-            <button
-              onClick={handleStartGeneration}
-              disabled={selectedMethods.length === 0}
-              className="w-full py-4 rounded-2xl bg-[#FF5226] hover:bg-[#E84318] disabled:opacity-50 text-white font-semibold text-sm transition-all shadow-lg shadow-[#FF5226]/20"
-            >
-              Generate
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setStep('select_file')}
+                className="px-5 py-4 rounded-2xl bg-[#232530] hover:bg-[#2E313F] text-zinc-200 font-semibold text-sm transition-all"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                onClick={handleStartGeneration}
+                disabled={selectedMethods.length === 0 || isUploading}
+                className="flex-1 py-4 rounded-2xl bg-[#FF5226] hover:bg-[#E84318] disabled:opacity-50 text-white font-semibold text-sm transition-all shadow-lg shadow-[#FF5226]/20"
+              >
+                Upload &amp; Generate
+              </button>
+            </div>
           </div>
         )}
 
@@ -246,15 +333,15 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
               <Sparkles className="w-8 h-8" />
             </div>
             <h3 className="text-lg font-bold text-white mb-1">
-              Synthesizing Your Study Set...
+              Uploading Your Study Set...
             </h3>
             <p className="text-xs text-zinc-400 max-w-xs leading-relaxed mb-6">
-              Gemini 1.5 Flash is extracting lecture slides, generating active recall pairs, and
-              calibrating plausible test distractors.
+              The VeraLearn AI Engine is extracting your PDF slides and registering your
+              selected active recall study methods.
             </p>
             <div className="flex items-center gap-2 text-xs text-[#FF5226] font-semibold">
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Decomposing course concepts</span>
+              <span>Parsing document securely</span>
             </div>
           </div>
         )}

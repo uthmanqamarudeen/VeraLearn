@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
-import { Flashcard, MasteryStatus } from '@/types';
+import { Flashcard } from '@/types';
 
 interface FlashcardsViewProps {
   cards: Flashcard[];

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import ReactMarkdown from 'react-markdown';
 import { NotesData } from '@/types';
 
 interface NotesViewProps {
@@ -63,8 +64,8 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes }) => {
           ))}
         </div>
       ) : (
-        <div className="prose prose-invert max-w-none text-xs leading-relaxed text-zinc-300 whitespace-pre-wrap p-4 bg-[#18191E] rounded-3xl border border-[#2A2C37]">
-          {notes.content_markdown}
+        <div className="prose prose-invert max-w-none text-xs leading-relaxed text-zinc-300 p-4 bg-[#18191E] rounded-3xl border border-[#2A2C37] space-y-2">
+          <ReactMarkdown>{notes.content_markdown}</ReactMarkdown>
         </div>
       )}
     </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import ReactMarkdown from 'react-markdown';
 import { Lightbulb, MessageCircle, HelpCircle } from 'lucide-react';
 import { TutorLessonData } from '@/types';
 
@@ -42,8 +43,8 @@ export const TutorLessonView: React.FC<TutorLessonViewProps> = ({ lesson, onOpen
         )}
 
         {/* Lesson Markdown Content */}
-        <div className="p-5 rounded-3xl bg-[#18191E] border border-[#2A2C37] whitespace-pre-wrap leading-relaxed shadow-lg">
-          {lesson.content_markdown}
+        <div className="p-5 rounded-3xl bg-[#18191E] border border-[#2A2C37] leading-relaxed shadow-lg space-y-3 prose prose-invert max-w-none text-xs">
+          <ReactMarkdown>{lesson.content_markdown}</ReactMarkdown>
         </div>
 
         {/* Reflective "Think About It" Section */}
@@ -56,7 +57,7 @@ export const TutorLessonView: React.FC<TutorLessonViewProps> = ({ lesson, onOpen
             <ul className="space-y-2 mt-2">
               {lesson.think_about_it_prompts.map((prompt, idx) => (
                 <li key={idx} className="text-sky-100 font-medium italic">
-                  "{prompt}"
+                  &ldquo;{prompt}&rdquo;
                 </li>
               ))}
             </ul>

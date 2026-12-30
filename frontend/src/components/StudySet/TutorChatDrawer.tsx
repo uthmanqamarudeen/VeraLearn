@@ -3,11 +3,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Send, Bot, User, Sparkles, Loader2 } from 'lucide-react';
 import { ChatMessage } from '@/types';
+import { getApiBaseUrl, getAuthHeaders, parseSseChunk } from '@/lib/api';
 
 interface TutorChatDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  studySetId: string;
+  studySetId: string | null;
   studySetTitle: string;
 }
 
@@ -21,7 +22,7 @@ export const TutorChatDrawer: React.FC<TutorChatDrawerProps> = ({
     {
       id: 'welcome',
       role: 'assistant',
-      content: `Hello! I am your personal AI Tutor for "${studySetTitle}". Ask me anything from your lecture notes—I can explain tricky mechanisms, quiz your recall, or give intuitive real-world analogies.`,
+      content: `Hello! I am your personal AI Tutor for "${studySetTitle}". Ask me anything from your uploaded lecture notes—I can explain tricky mechanisms, quiz your recall, or give real-world analogies.`,
       created_at: new Date().toISOString(),
     },
   ]);
@@ -59,63 +60,87 @@ export const TutorChatDrawer: React.FC<TutorChatDrawerProps> = ({
       created_at: new Date().toISOString(),
     };
 
+    const historyPayload = messages
+      .filter((m) => m.id !== 'welcome')
+      .map((m) => ({ role: m.role, content: m.content }));
+
     setMessages((prev) => [...prev, newUserMsg, initialBotMsg]);
-    setIsStreaming(true);
 
-    try {
-      const response = await fetch('http://localhost:8000/api/v1/tutor/chat/stream', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          study_set_id: studySetId,
-          message: userText,
-          history: messages.map((m) => ({ role: m.role, content: m.content })),
-        }),
-      });
-
-      if (!response.ok || !response.body) {
-        throw new Error('Failed to stream response');
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let streamedContent = '';
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        const chunk = decoder.decode(value);
-        const lines = chunk.split('\n\n');
-
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            const data = line.replace('data: ', '');
-            if (data === '[DONE]') break;
-            if (data.startsWith('[ERROR:')) {
-              streamedContent += `\n*(Note: ${data})*`;
-            } else {
-              streamedContent += data;
-            }
-            setMessages((prev) =>
-              prev.map((msg) =>
-                msg.id === newBotMsgId ? { ...msg, content: streamedContent } : msg
-              )
-            );
-          }
-        }
-      }
-    } catch (err) {
-      // Offline / fallback response
+    if (!studySetId) {
       setMessages((prev) =>
         prev.map((msg) =>
           msg.id === newBotMsgId
             ? {
                 ...msg,
                 content:
-                  'Based on your lecture notes, remember that structure always dictates function! For example, the sliding-filament model shows that muscle contraction relies on actin-myosin cross-bridges and calcium-activated troponin. What part of that mechanism would you like to review deeper?',
+                  'Live AI Tutor streaming requires signing in and selecting an uploaded study set connected to the FastAPI backend. Explore the interactive Flashcards, Quiz, Fill-in-the-Blank, Written Test, Notes, and Tutor Lesson tabs in Demo Mode!',
               }
             : msg
+        )
+      );
+      return;
+    }
+
+    setIsStreaming(true);
+
+    try {
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+      const response = await fetch(`${getApiBaseUrl()}/api/v1/tutor/chat/stream`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          study_set_id: studySetId,
+          message: userText,
+          history: historyPayload,
+        }),
+      });
+
+      if (!response.ok || !response.body) {
+        let detail = 'AI Tutor requires an authenticated session and running backend service.';
+        try {
+          const errJson = (await response.json()) as { detail?: string };
+          if (errJson?.detail) detail = errJson.detail;
+        } catch {
+          // Keep generic message.
+        }
+        throw new Error(detail);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let streamedContent = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const { events, remainder } = parseSseChunk(buffer);
+        buffer = remainder;
+
+        for (const evt of events) {
+          if (evt.done) break;
+          if (evt.error) {
+            streamedContent += `\n\n*(${evt.error})*`;
+          } else if (evt.token) {
+            streamedContent += evt.token;
+          }
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === newBotMsgId ? { ...msg, content: streamedContent } : msg
+            )
+          );
+        }
+      }
+    } catch (err) {
+      const errorText =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to reach the AI Tutor backend. Ensure the FastAPI server is running and you are signed in.';
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === newBotMsgId ? { ...msg, content: errorText } : msg
         )
       );
     } finally {
@@ -124,7 +149,7 @@ export const TutorChatDrawer: React.FC<TutorChatDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm">
       <div className="w-full max-w-md h-full bg-[#121317] border-l border-[#262832] flex flex-col justify-between shadow-2xl">
         {/* Header */}
         <div className="p-4 border-b border-[#242630] flex items-center justify-between bg-[#181920]">
@@ -142,6 +167,7 @@ export const TutorChatDrawer: React.FC<TutorChatDrawerProps> = ({
           <button
             onClick={onClose}
             className="p-2 rounded-full hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
+            aria-label="Close tutor chat"
           >
             <X className="w-5 h-5" />
           </button>
@@ -167,7 +193,7 @@ export const TutorChatDrawer: React.FC<TutorChatDrawerProps> = ({
                 </div>
 
                 <div
-                  className={`max-w-[82%] p-3.5 rounded-2xl text-xs leading-relaxed ${
+                  className={`max-w-[82%] p-3.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap ${
                     isUser
                       ? 'bg-[#FF5226] text-white rounded-tr-sm'
                       : 'bg-[#1C1E26] text-zinc-200 border border-[#2B2D3A] rounded-tl-sm'

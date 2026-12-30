@@ -3,22 +3,23 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Award, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { WrittenQuestion } from '@/types';
+import { evaluateWrittenOffline, WrittenEvalResult } from '@/lib/mastery';
 
 interface WrittenTestViewProps {
   questions: WrittenQuestion[];
-  onEvaluate?: (question: WrittenQuestion, studentAnswer: string) => Promise<any>;
+  onEvaluate?: (question: WrittenQuestion, studentAnswer: string) => Promise<WrittenEvalResult>;
+  onRecordAttempt?: (questionId: string, isCorrect: boolean) => void;
 }
 
-export const WrittenTestView: React.FC<WrittenTestViewProps> = ({ questions, onEvaluate }) => {
+export const WrittenTestView: React.FC<WrittenTestViewProps> = ({
+  questions,
+  onEvaluate,
+  onRecordAttempt,
+}) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answerText, setAnswerText] = useState('');
   const [isEvaluating, setIsEvaluating] = useState(false);
-  const [evaluation, setEvaluation] = useState<{
-    score_percentage: number;
-    feedback: string;
-    strengths: string[];
-    missing_key_points: string[];
-  } | null>(null);
+  const [evaluation, setEvaluation] = useState<WrittenEvalResult | null>(null);
 
   if (!questions || questions.length === 0) {
     return (
@@ -33,30 +34,23 @@ export const WrittenTestView: React.FC<WrittenTestViewProps> = ({ questions, onE
   const handleSubmit = async () => {
     if (!answerText.trim() || isEvaluating) return;
 
+    let result: WrittenEvalResult;
     if (onEvaluate) {
       setIsEvaluating(true);
       try {
-        const evalRes = await onEvaluate(currentQ, answerText);
-        setEvaluation(evalRes);
-      } catch (err) {
-        // Fallback local heuristic grading if backend unreachable
-        setEvaluation({
-          score_percentage: 85,
-          feedback: 'Strong response covering primary definitions and structural contexts.',
-          strengths: ['Accurate primary terminology', 'Clear structural explanation'],
-          missing_key_points: ['Could elaborate on specific organ system relationships'],
-        });
+        result = await onEvaluate(currentQ, answerText);
+      } catch {
+        result = evaluateWrittenOffline(answerText, currentQ.rubric_keywords);
       } finally {
         setIsEvaluating(false);
       }
     } else {
-      // Mock evaluation
-      setEvaluation({
-        score_percentage: 80,
-        feedback: 'Good synthesis of the concepts.',
-        strengths: ['Identified essential principles'],
-        missing_key_points: ['Include more physiological details'],
-      });
+      result = evaluateWrittenOffline(answerText, currentQ.rubric_keywords);
+    }
+
+    setEvaluation(result);
+    if (onRecordAttempt) {
+      onRecordAttempt(currentQ.id, result.is_correct_or_passing);
     }
   };
 
@@ -100,7 +94,7 @@ export const WrittenTestView: React.FC<WrittenTestViewProps> = ({ questions, onE
             {isEvaluating ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Grading with AI Tutor...</span>
+                <span>Evaluating response...</span>
               </>
             ) : (
               <span>Submit</span>
@@ -113,11 +107,20 @@ export const WrittenTestView: React.FC<WrittenTestViewProps> = ({ questions, onE
           <div className="p-4 rounded-2xl bg-[#1C1E26] border border-[#2F323D] flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <Award className="w-5 h-5 text-amber-400" />
-              <span className="font-semibold text-sm text-zinc-200">Evaluation Score</span>
+              <div>
+                <span className="font-semibold text-sm text-zinc-200 block">
+                  {evaluation.is_offline_check ? 'Rubric Self-Check' : 'Evaluation Score'}
+                </span>
+                {evaluation.is_offline_check && (
+                  <span className="text-[10px] text-zinc-400">
+                    Connect backend for AI grading
+                  </span>
+                )}
+              </div>
             </div>
             <span
               className={`text-lg font-bold ${
-                evaluation.score_percentage >= 70 ? 'text-emerald-400' : 'text-amber-400'
+                evaluation.score_percentage >= 60 ? 'text-emerald-400' : 'text-amber-400'
               }`}
             >
               {evaluation.score_percentage}%
