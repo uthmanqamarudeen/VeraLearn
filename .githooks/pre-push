@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+set -e
+echo "Running VeraLearn pre-push verification pipeline..."
+npm run verify
